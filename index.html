@@ -10,41 +10,146 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body { width: 100%; height: 100%; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #000; overflow: hidden; position: fixed; }
         #map { width: 100%; height: 100%; position: absolute; top: 0; left: 0; z-index: 1; background: #0a0f1a; }
-        #telemetry-panel { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px; background: rgba(0,0,0,0.75); backdrop-filter: blur(12px); border: 1px solid rgba(0,255,100,0.3); border-radius: 24px; padding: 12px 16px; display: flex; justify-content: space-between; gap: 12px; z-index: 1000; box-shadow: 0 4px 20px rgba(0,0,0,0.6); }
+
+        #telemetry-panel {
+            position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 400px;
+            background: rgba(0,0,0,0.75); backdrop-filter: blur(12px);
+            border: 1px solid rgba(0,255,100,0.3); border-radius: 24px;
+            padding: 12px 16px; display: flex; justify-content: space-between; gap: 12px;
+            z-index: 1000; box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+        }
         .data-box { flex: 1; text-align: center; }
         .data-label { font-size: 10px; text-transform: uppercase; color: #aaa; letter-spacing: 1px; }
         .data-value { font-size: 18px; font-weight: bold; color: #00ff88; margin-top: 4px; }
         .data-value.unavailable { color: #555; }
-        #status-bar { position: absolute; bottom: 16px; left: 16px; background: rgba(0,0,0,0.7); padding: 6px 14px; border-radius: 40px; font-size: 11px; color: #ccc; z-index: 1000; backdrop-filter: blur(8px); pointer-events: none; }
-        #last-update { position: absolute; bottom: 16px; right: 80px; background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 20px; font-size: 10px; color: #00ff88; z-index: 1000; font-family: monospace; }
+
+        #status-bar {
+            position: absolute; bottom: 16px; left: 16px;
+            background: rgba(0,0,0,0.7); padding: 6px 14px; border-radius: 40px;
+            font-size: 11px; color: #ccc; z-index: 1000;
+            backdrop-filter: blur(8px); pointer-events: none;
+            max-width: calc(100% - 180px);
+        }
+        #last-update {
+            position: absolute; bottom: 16px; right: 80px;
+            background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 20px;
+            font-size: 10px; color: #00ff88; z-index: 1000; font-family: monospace;
+        }
         #last-update.stale { color: #ff6b35; }
-        #recenter-btn { position: absolute; bottom: 80px; right: 16px; width: 52px; height: 52px; background: #1e6eff; border: none; border-radius: 50%; color: white; font-size: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.5); cursor: pointer; z-index: 1000; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
-        #recenter-btn:active { transform: scale(0.94); background: #0f4fb0; }
+
+        /* Botones lado derecho apilados */
+        .btn-stack {
+            position: absolute; right: 16px; bottom: 16px;
+            display: flex; flex-direction: column; gap: 10px; z-index: 1000;
+        }
+        .map-btn {
+            width: 52px; height: 52px; border: none; border-radius: 50%;
+            color: white; font-size: 22px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.5); transition: all 0.2s ease;
+        }
+        .map-btn:active { transform: scale(0.92); }
+        #recenter-btn { background: #1e6eff; }
+        #recenter-btn:active { background: #0f4fb0; }
+        #record-btn { background: #333; border: 2px solid #555; }
+        #record-btn.recording { background: #cc0000; border-color: #ff3333; animation: rec-pulse 1s infinite; }
+        #export-btn { background: #00994d; }
+        #export-btn:disabled { background: #1a3d2b; color: #444; cursor: not-allowed; }
+
+        @keyframes rec-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(204,0,0,0.5); } 50% { box-shadow: 0 0 0 8px rgba(204,0,0,0); } }
+
+        /* Panel de exportación */
+        #export-panel {
+            display: none; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10,15,26,0.97); backdrop-filter: blur(16px);
+            border: 1px solid rgba(0,255,100,0.25); border-radius: 20px;
+            padding: 24px; z-index: 2000; width: 88%; max-width: 360px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.7);
+        }
+        #export-panel h3 { color: #00ff88; font-size: 14px; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 16px; }
+        .export-stat { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; }
+        .export-stat span:first-child { color: #777; }
+        .export-stat span:last-child { color: #fff; font-family: monospace; }
+        .export-btns { display: flex; gap: 10px; margin-top: 18px; }
+        .export-action-btn {
+            flex: 1; padding: 12px; border: none; border-radius: 12px;
+            font-size: 13px; font-weight: bold; cursor: pointer; transition: opacity 0.2s;
+        }
+        .export-action-btn:active { opacity: 0.7; }
+        #btn-csv { background: #00994d; color: #fff; }
+        #btn-gpx { background: #1e6eff; color: #fff; }
+        #btn-json { background: #7c3aed; color: #fff; }
+        #btn-close-panel { background: #222; color: #aaa; border: 1px solid #333; flex: 0 0 auto; padding: 12px 16px; }
+
+        /* Track line en el mapa */
         .searching { animation: pulse 1.4s infinite; }
-        @keyframes pulse { 0% { opacity:1; } 50% { opacity:0.5; } 100% { opacity:1; } }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+
+        /* Badge de puntos grabados */
+        #track-badge {
+            display: none; position: absolute; top: 72px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(204,0,0,0.85); color: #fff;
+            padding: 4px 14px; border-radius: 20px; font-size: 11px;
+            z-index: 1000; font-family: monospace; letter-spacing: 1px;
+        }
     </style>
 </head>
 <body>
+
 <div id="telemetry-panel">
     <div class="data-box"><div class="data-label">VELOCIDAD</div><div id="speed" class="data-value unavailable">-- km/h</div></div>
     <div class="data-box"><div class="data-label">RUMBO</div><div id="heading" class="data-value unavailable">---°</div></div>
     <div class="data-box"><div class="data-label">PRECISIÓN</div><div id="accuracy" class="data-value unavailable">-- m</div></div>
 </div>
+
+<div id="track-badge">⏺ 0 pts</div>
 <div id="status-bar" class="searching">🛰️ Buscando GPS...</div>
 <div id="last-update">--:--:--</div>
 <div id="map"></div>
-<button id="recenter-btn" title="Centrar en mi posición">📍</button>
+
+<div class="btn-stack">
+    <button class="map-btn" id="recenter-btn" title="Centrar">📍</button>
+    <button class="map-btn" id="record-btn" title="Grabar ruta">⏺</button>
+    <button class="map-btn" id="export-btn" title="Exportar" disabled>📤</button>
+</div>
+
+<!-- Panel de exportación -->
+<div id="export-panel">
+    <h3>📤 Exportar Ruta</h3>
+    <div class="export-stat"><span>Puntos grabados</span><span id="ep-points">0</span></div>
+    <div class="export-stat"><span>Inicio</span><span id="ep-start">--</span></div>
+    <div class="export-stat"><span>Fin</span><span id="ep-end">--</span></div>
+    <div class="export-stat"><span>Distancia aprox.</span><span id="ep-dist">-- m</span></div>
+    <div class="export-btns">
+        <button class="export-action-btn" id="btn-csv">CSV</button>
+        <button class="export-action-btn" id="btn-gpx">GPX</button>
+        <button class="export-action-btn" id="btn-json">JSON</button>
+        <button class="export-action-btn" id="btn-close-panel">✕</button>
+    </div>
+</div>
+
 <script>
 (function() {
-    const speedSpan = document.getElementById('speed');
-    const headingSpan = document.getElementById('heading');
+    const speedSpan    = document.getElementById('speed');
+    const headingSpan  = document.getElementById('heading');
     const accuracySpan = document.getElementById('accuracy');
-    const statusDiv = document.getElementById('status-bar');
-    const lastUpdateSpan = document.getElementById('last-update');
-    const recenterBtn = document.getElementById('recenter-btn');
-    let map, userCircle, headingMarker, accuracyCircle;
-    let currentLatLng = null, watchId = null, lastTimestamp = null, staleInterval = null;
+    const statusDiv    = document.getElementById('status-bar');
+    const lastUpdateEl = document.getElementById('last-update');
+    const trackBadge   = document.getElementById('track-badge');
+    const recenterBtn  = document.getElementById('recenter-btn');
+    const recordBtn    = document.getElementById('record-btn');
+    const exportBtn    = document.getElementById('export-btn');
+    const exportPanel  = document.getElementById('export-panel');
 
+    let map, userCircle, headingMarker, accuracyCircle, trackLine;
+    let currentLatLng = null, watchId = null, lastTimestamp = null, staleInterval = null;
+    let isRecording = false;
+    let trackPoints  = []; // { lat, lng, accuracy, speed, heading, ts }
+
+    // ---------- MAPA ----------
     function initMap() {
         map = L.map('map').setView([-33.4489, -70.6693], 13);
         L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
@@ -53,30 +158,45 @@
     }
 
     function getHeadingIcon(deg) {
-        const svg = `<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg"><polygon points="18,4 26,28 18,22 10,28" fill="#00ffcc" stroke="#000" stroke-width="1.2" transform="rotate(${deg||0},18,18)"/><circle cx="18" cy="18" r="3" fill="#fff"/></svg>`;
+        const svg = `<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="18,4 26,28 18,22 10,28" fill="#00ffcc" stroke="#000" stroke-width="1.2" transform="rotate(${deg||0},18,18)"/>
+            <circle cx="18" cy="18" r="3" fill="#fff"/></svg>`;
         return L.divIcon({ html: svg, className: '', iconSize: [36,36], iconAnchor: [18,18] });
     }
 
+    // ---------- STALE CHECK ----------
     function startStaleCheck() {
         if (staleInterval) clearInterval(staleInterval);
         staleInterval = setInterval(() => {
-            if (lastTimestamp) {
-                const sec = (new Date() - lastTimestamp) / 1000;
-                if (sec > 15) {
-                    lastUpdateSpan.classList.add('stale');
-                    statusDiv.innerHTML = '⚠️ Señal congelada — reconectando...';
-                    statusDiv.classList.add('searching');
-                }
+            if (lastTimestamp && (new Date() - lastTimestamp) / 1000 > 15) {
+                lastUpdateEl.classList.add('stale');
+                statusDiv.innerHTML = '⚠️ Señal congelada — reconectando...';
+                statusDiv.classList.add('searching');
             }
         }, 3000);
     }
 
+    // ---------- DISTANCIA HAVERSINE ----------
+    function haversine(a, b) {
+        const R = 6371000, rad = Math.PI / 180;
+        const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+        const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLng/2)**2;
+        return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+    }
+
+    function totalDistance() {
+        let d = 0;
+        for (let i = 1; i < trackPoints.length; i++) d += haversine(trackPoints[i-1], trackPoints[i]);
+        return d;
+    }
+
+    // ---------- GPS UPDATE ----------
     function updatePosition(pos) {
         const { latitude: lat, longitude: lng, accuracy, speed, heading: headingRaw } = pos.coords;
         currentLatLng = [lat, lng];
         lastTimestamp = new Date();
-        lastUpdateSpan.textContent = lastTimestamp.toLocaleTimeString();
-        lastUpdateSpan.classList.remove('stale');
+        lastUpdateEl.textContent = lastTimestamp.toLocaleTimeString();
+        lastUpdateEl.classList.remove('stale');
 
         speed !== null && !isNaN(speed)
             ? (speedSpan.textContent = (speed * 3.6).toFixed(1) + ' km/h', speedSpan.classList.remove('unavailable'))
@@ -89,9 +209,10 @@
 
         accuracySpan.textContent = Math.round(accuracy) + ' m';
         accuracySpan.classList.remove('unavailable');
-        statusDiv.innerHTML = `📍 ${lat.toFixed(5)} , ${lng.toFixed(5)}`;
+        statusDiv.innerHTML = `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
         statusDiv.classList.remove('searching');
 
+        // Marcador posición
         if (!userCircle) {
             userCircle = L.circleMarker([lat,lng], { radius:8, color:'#fff', weight:2, fillColor:'#1e6eff', fillOpacity:1 }).addTo(map);
             accuracyCircle = L.circle([lat,lng], { radius:accuracy, color:'#1e6eff', weight:1, fillColor:'#1e6eff', fillOpacity:0.12 }).addTo(map);
@@ -101,14 +222,123 @@
             accuracyCircle.setRadius(accuracy);
         }
 
+        // Flecha rumbo
         if (hasHeading) {
             if (headingMarker) { headingMarker.setLatLng([lat,lng]); headingMarker.setIcon(getHeadingIcon(headingRaw)); }
             else { headingMarker = L.marker([lat,lng], { icon: getHeadingIcon(headingRaw), zIndexOffset:200 }).addTo(map); }
         } else if (headingMarker) { map.removeLayer(headingMarker); headingMarker = null; }
 
         if (!window._mapCentered) { map.setView([lat,lng], 16); window._mapCentered = true; }
+
+        // --- GRABACIÓN ---
+        if (isRecording) {
+            trackPoints.push({ lat, lng, accuracy, speed, heading: headingRaw, ts: lastTimestamp.toISOString() });
+            updateTrackLine();
+            trackBadge.textContent = `⏺ ${trackPoints.length} pts`;
+        }
     }
 
+    // ---------- TRACK LINE EN MAPA ----------
+    function updateTrackLine() {
+        const latlngs = trackPoints.map(p => [p.lat, p.lng]);
+        if (!trackLine) {
+            trackLine = L.polyline(latlngs, { color: '#ff4444', weight: 3, opacity: 0.8 }).addTo(map);
+        } else {
+            trackLine.setLatLngs(latlngs);
+        }
+    }
+
+    // ---------- CONTROL GRABACIÓN ----------
+    recordBtn.addEventListener('click', () => {
+        if (!isRecording) {
+            // Iniciar grabación
+            isRecording = true;
+            trackPoints = [];
+            if (trackLine) { map.removeLayer(trackLine); trackLine = null; }
+            recordBtn.classList.add('recording');
+            recordBtn.title = 'Detener grabación';
+            recordBtn.textContent = '⏹';
+            trackBadge.style.display = 'block';
+            trackBadge.textContent = '⏺ 0 pts';
+            exportBtn.disabled = true;
+            statusDiv.innerHTML = '⏺ Grabando ruta...';
+        } else {
+            // Detener grabación
+            isRecording = false;
+            recordBtn.classList.remove('recording');
+            recordBtn.title = 'Grabar ruta';
+            recordBtn.textContent = '⏺';
+            trackBadge.style.display = trackPoints.length > 0 ? 'block' : 'none';
+            if (trackPoints.length > 0) {
+                exportBtn.disabled = false;
+                trackBadge.style.background = 'rgba(0,153,77,0.85)';
+                trackBadge.textContent = `✅ ${trackPoints.length} pts`;
+                statusDiv.innerHTML = `✅ Ruta grabada: ${trackPoints.length} puntos`;
+            }
+        }
+    });
+
+    // ---------- PANEL EXPORTACIÓN ----------
+    exportBtn.addEventListener('click', () => {
+        if (trackPoints.length === 0) return;
+        const dist = totalDistance();
+        document.getElementById('ep-points').textContent = trackPoints.length;
+        document.getElementById('ep-start').textContent = new Date(trackPoints[0].ts).toLocaleTimeString();
+        document.getElementById('ep-end').textContent = new Date(trackPoints[trackPoints.length-1].ts).toLocaleTimeString();
+        document.getElementById('ep-dist').textContent = dist >= 1000 ? (dist/1000).toFixed(2) + ' km' : Math.round(dist) + ' m';
+        exportPanel.style.display = 'block';
+    });
+
+    document.getElementById('btn-close-panel').addEventListener('click', () => {
+        exportPanel.style.display = 'none';
+    });
+
+    // ---------- EXPORTAR CSV ----------
+    document.getElementById('btn-csv').addEventListener('click', () => {
+        const header = 'timestamp,latitud,longitud,precision_m,velocidad_kmh,rumbo_deg\n';
+        const rows = trackPoints.map(p =>
+            `${p.ts},${p.lat},${p.lng},${p.accuracy.toFixed(1)},${p.speed !== null ? (p.speed*3.6).toFixed(2) : ''},${p.heading !== null ? Math.round(p.heading) : ''}`
+        ).join('\n');
+        downloadFile('ruta_gps.csv', 'text/csv', header + rows);
+    });
+
+    // ---------- EXPORTAR GPX ----------
+    document.getElementById('btn-gpx').addEventListener('click', () => {
+        const trkpts = trackPoints.map(p =>
+            `    <trkpt lat="${p.lat}" lon="${p.lng}"><time>${p.ts}</time>${p.speed !== null ? `<speed>${p.speed.toFixed(2)}</speed>` : ''}</trkpt>`
+        ).join('\n');
+        const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="GPS Operativo Martiline" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Ruta GPS ${new Date().toLocaleDateString()}</name>
+    <trkseg>\n${trkpts}\n    </trkseg>
+  </trk>
+</gpx>`;
+        downloadFile('ruta_gps.gpx', 'application/gpx+xml', gpx);
+    });
+
+    // ---------- EXPORTAR JSON ----------
+    document.getElementById('btn-json').addEventListener('click', () => {
+        const data = {
+            exportado: new Date().toISOString(),
+            total_puntos: trackPoints.length,
+            distancia_metros: Math.round(totalDistance()),
+            puntos: trackPoints
+        };
+        downloadFile('ruta_gps.json', 'application/json', JSON.stringify(data, null, 2));
+    });
+
+    function downloadFile(filename, mime, content) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        exportPanel.style.display = 'none';
+    }
+
+    // ---------- GPS ERROR / RETRY ----------
     function scheduleRetry() {
         if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
         setTimeout(() => { statusDiv.innerHTML = '🔄 Reconectando GPS...'; startGPS(); }, 4000);
@@ -127,8 +357,8 @@
     }
 
     recenterBtn.addEventListener('click', () => {
-        if (currentLatLng) { map.setView(currentLatLng, Math.max(map.getZoom(), 16)); }
-        else { statusDiv.innerHTML = '⏳ Esperando primera señal GPS...'; }
+        if (currentLatLng) map.setView(currentLatLng, Math.max(map.getZoom(), 16));
+        else statusDiv.innerHTML = '⏳ Esperando señal GPS...';
     });
 
     initMap();
