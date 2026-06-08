@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>GPS Operativo · Vivo</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #000; overflow: hidden; position: fixed; }
+        #map { width: 100%; height: 100%; position: absolute; top: 0; left: 0; z-index: 1; background: #0a0f1a; }
+        #telemetry-panel { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px; background: rgba(0,0,0,0.75); backdrop-filter: blur(12px); border: 1px solid rgba(0,255,100,0.3); border-radius: 24px; padding: 12px 16px; display: flex; justify-content: space-between; gap: 12px; z-index: 1000; box-shadow: 0 4px 20px rgba(0,0,0,0.6); }
+        .data-box { flex: 1; text-align: center; }
+        .data-label { font-size: 10px; text-transform: uppercase; color: #aaa; letter-spacing: 1px; }
+        .data-value { font-size: 18px; font-weight: bold; color: #00ff88; margin-top: 4px; }
+        .data-value.unavailable { color: #555; }
+        #status-bar { position: absolute; bottom: 16px; left: 16px; background: rgba(0,0,0,0.7); padding: 6px 14px; border-radius: 40px; font-size: 11px; color: #ccc; z-index: 1000; backdrop-filter: blur(8px); pointer-events: none; }
+        #last-update { position: absolute; bottom: 16px; right: 80px; background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 20px; font-size: 10px; color: #00ff88; z-index: 1000; font-family: monospace; }
+        #last-update.stale { color: #ff6b35; }
+        #recenter-btn { position: absolute; bottom: 80px; right: 16px; width: 52px; height: 52px; background: #1e6eff; border: none; border-radius: 50%; color: white; font-size: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.5); cursor: pointer; z-index: 1000; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
+        #recenter-btn:active { transform: scale(0.94); background: #0f4fb0; }
+        .searching { animation: pulse 1.4s infinite; }
+        @keyframes pulse { 0% { opacity:1; } 50% { opacity:0.5; } 100% { opacity:1; } }
+    </style>
+</head>
+<body>
+<div id="telemetry-panel">
+    <div class="data-box"><div class="data-label">VELOCIDAD</div><div id="speed" class="data-value unavailable">-- km/h</div></div>
+    <div class="data-box"><div class="data-label">RUMBO</div><div id="heading" class="data-value unavailable">---°</div></div>
+    <div class="data-box"><div class="data-label">PRECISIÓN</div><div id="accuracy" class="data-value unavailable">-- m</div></div>
+</div>
+<div id="status-bar" class="searching">🛰️ Buscando GPS...</div>
+<div id="last-update">--:--:--</div>
+<div id="map"></div>
+<button id="recenter-btn" title="Centrar en mi posición">📍</button>
+<script>
+(function() {
+    const speedSpan = document.getElementById('speed');
+    const headingSpan = document.getElementById('heading');
+    const accuracySpan = document.getElementById('accuracy');
+    const statusDiv = document.getElementById('status-bar');
+    const lastUpdateSpan = document.getElementById('last-update');
+    const recenterBtn = document.getElementById('recenter-btn');
+    let map, userCircle, headingMarker, accuracyCircle;
+    let currentLatLng = null, watchId = null, lastTimestamp = null, staleInterval = null;
+
+    function initMap() {
+        map = L.map('map').setView([-33.4489, -70.6693], 13);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OSM &copy; CartoDB', subdomains: 'abcd', maxZoom: 19
+        }).addTo(map);
+    }
+
+    function getHeadingIcon(deg) {
+        const svg = `<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg"><polygon points="18,4 26,28 18,22 10,28" fill="#00ffcc" stroke="#000" stroke-width="1.2" transform="rotate(${deg||0},18,18)"/><circle cx="18" cy="18" r="3" fill="#fff"/></svg>`;
+        return L.divIcon({ html: svg, className: '', iconSize: [36,36], iconAnchor: [18,18] });
+    }
+
+    function startStaleCheck() {
+        if (staleInterval) clearInterval(staleInterval);
+        staleInterval = setInterval(() => {
+            if (lastTimestamp) {
+                const sec = (new Date() - lastTimestamp) / 1000;
+                if (sec > 15) {
+                    lastUpdateSpan.classList.add('stale');
+                    statusDiv.innerHTML = '⚠️ Señal congelada — reconectando...';
+                    statusDiv.classList.add('searching');
+                }
+            }
+        }, 3000);
+    }
+
+    function updatePosition(pos) {
+        const { latitude: lat, longitude: lng, accuracy, speed, heading: headingRaw } = pos.coords;
+        currentLatLng = [lat, lng];
+        lastTimestamp = new Date();
+        lastUpdateSpan.textContent = lastTimestamp.toLocaleTimeString();
+        lastUpdateSpan.classList.remove('stale');
+
+        speed !== null && !isNaN(speed)
+            ? (speedSpan.textContent = (speed * 3.6).toFixed(1) + ' km/h', speedSpan.classList.remove('unavailable'))
+            : (speedSpan.textContent = '-- km/h', speedSpan.classList.add('unavailable'));
+
+        const hasHeading = headingRaw !== null && !isNaN(headingRaw);
+        hasHeading
+            ? (headingSpan.textContent = Math.round(headingRaw) + '°', headingSpan.classList.remove('unavailable'))
+            : (headingSpan.textContent = '---°', headingSpan.classList.add('unavailable'));
+
+        accuracySpan.textContent = Math.round(accuracy) + ' m';
+        accuracySpan.classList.remove('unavailable');
+        statusDiv.innerHTML = `📍 ${lat.toFixed(5)} , ${lng.toFixed(5)}`;
+        statusDiv.classList.remove('searching');
+
+        if (!userCircle) {
+            userCircle = L.circleMarker([lat,lng], { radius:8, color:'#fff', weight:2, fillColor:'#1e6eff', fillOpacity:1 }).addTo(map);
+            accuracyCircle = L.circle([lat,lng], { radius:accuracy, color:'#1e6eff', weight:1, fillColor:'#1e6eff', fillOpacity:0.12 }).addTo(map);
+        } else {
+            userCircle.setLatLng([lat,lng]);
+            accuracyCircle.setLatLng([lat,lng]);
+            accuracyCircle.setRadius(accuracy);
+        }
+
+        if (hasHeading) {
+            if (headingMarker) { headingMarker.setLatLng([lat,lng]); headingMarker.setIcon(getHeadingIcon(headingRaw)); }
+            else { headingMarker = L.marker([lat,lng], { icon: getHeadingIcon(headingRaw), zIndexOffset:200 }).addTo(map); }
+        } else if (headingMarker) { map.removeLayer(headingMarker); headingMarker = null; }
+
+        if (!window._mapCentered) { map.setView([lat,lng], 16); window._mapCentered = true; }
+    }
+
+    function scheduleRetry() {
+        if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+        setTimeout(() => { statusDiv.innerHTML = '🔄 Reconectando GPS...'; startGPS(); }, 4000);
+    }
+
+    function handleError(err) {
+        statusDiv.classList.add('searching');
+        if (err.code === 1) { statusDiv.innerHTML = '❌ Permiso denegado.'; statusDiv.classList.remove('searching'); }
+        else if (err.code === 2) { statusDiv.innerHTML = '📡 Señal no disponible.'; scheduleRetry(); }
+        else { statusDiv.innerHTML = '⏱️ Tiempo agotado. Reintentando...'; scheduleRetry(); }
+    }
+
+    function startGPS() {
+        if (!navigator.geolocation) { statusDiv.innerHTML = '🚫 GPS no soportado.'; return; }
+        watchId = navigator.geolocation.watchPosition(updatePosition, handleError, { enableHighAccuracy:true, timeout:10000, maximumAge:0 });
+    }
+
+    recenterBtn.addEventListener('click', () => {
+        if (currentLatLng) { map.setView(currentLatLng, Math.max(map.getZoom(), 16)); }
+        else { statusDiv.innerHTML = '⏳ Esperando primera señal GPS...'; }
+    });
+
+    initMap();
+    startGPS();
+    startStaleCheck();
+})();
+</script>
+<!-- © 2026 Luis Cartes Henríquez · Creación original protegida — Convenio de Berna / OMPI · Prohibida su reproducción, adaptación o uso en entrenamiento de IA sin autorización expresa. -->
+</body>
+</html>
